@@ -12,7 +12,8 @@ import java.util.Locale
 
 class DownloadListAdapter(
     private val onSelectionChanged: () -> Unit,
-    private val onInstall: (DownloadRecord) -> Unit
+    private val onInstall: (DownloadRecord) -> Unit,
+    private val onExport: (DownloadRecord) -> Unit
 ) : RecyclerView.Adapter<DownloadListAdapter.VH>() {
 
     private var items: List<DownloadRecord> = emptyList()
@@ -82,7 +83,9 @@ class DownloadListAdapter(
             }
             val canInstall = record.status == DownloadStatus.COMPLETED
             binding.btnInstall.visibility = if (canInstall) View.VISIBLE else View.GONE
+            binding.btnExport.visibility = if (canInstall) View.VISIBLE else View.GONE
             binding.btnInstall.setOnClickListener { if (canInstall) onInstall(record) }
+            binding.btnExport.setOnClickListener { if (canInstall) onExport(record) }
             binding.root.setOnClickListener {
                 binding.check.isChecked = !binding.check.isChecked
             }

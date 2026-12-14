@@ -20,6 +20,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.corlebell.aabinstaller.cache.CacheCleaner
 import com.corlebell.aabinstaller.databinding.ActivityMainBinding
 import com.corlebell.aabinstaller.download.UrlInstallActivity
+import com.corlebell.aabinstaller.export.DownloadExportController
+import com.corlebell.aabinstaller.export.PublicDownloadsExporter
 import com.corlebell.aabinstaller.signing.SigningActivity
 import com.corlebell.installer.ApkInstaller
 import com.corlebell.installer.SystemApkInstaller
@@ -33,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private val viewModel: MainViewModel by viewModels()
     private val installer by lazy { SystemApkInstaller(this) }
+    private val downloadExport = DownloadExportController(this)
 
     /** 转换完成但缺少"安装未知应用"权限时暂存，授权返回后继续安装 */
     private var apksAwaitingPermission: List<File>? = null
@@ -70,6 +73,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnSigning.setOnClickListener {
             startActivity(Intent(this, SigningActivity::class.java))
         }
+        binding.btnExportApks.setOnClickListener { exportGeneratedApks() }
 
         if (!aabConversionSupported) {
             binding.tvFileName.text = getString(R.string.aab_requires_o)
@@ -222,6 +226,8 @@ class MainActivity : AppCompatActivity() {
             .setMessage("将清理转换临时文件，约 ${MainViewModel.formatSize(size)}。下载记录与签名配置不会删除。")
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 val freed = viewModel.clearConvertCache()
+                binding.btnExportApks.visibility = View.GONE
+                binding.btnInstallAgain.visibility = View.GONE
                 Toast.makeText(
                     this,
                     "已清理，约释放 ${MainViewModel.formatSize(freed)}",
@@ -278,6 +284,8 @@ class MainActivity : AppCompatActivity() {
             aabConversionSupported && !working && viewModel.selected.value != null
         binding.btnUrlInstall.isEnabled = !working
         binding.btnSigning.isEnabled = !working
+        val hasPendingApks = !viewModel.pendingApks.isNullOrEmpty()
+        binding.btnExportApks.visibility = if (!working && hasPendingApks) View.VISIBLE else View.GONE
 
         binding.tvState.text = when (state) {
             ConvertState.IDLE -> getString(R.string.state_idle)
@@ -297,6 +305,16 @@ class MainActivity : AppCompatActivity() {
                 binding.btnInstallAgain.setOnClickListener { tryInstall(apks) }
             }
         }
+    }
+
+    private fun exportGeneratedApks() {
+        val apks = viewModel.pendingApks.orEmpty()
+        if (apks.isEmpty()) {
+            toast(getString(R.string.export_no_apks))
+            binding.btnExportApks.visibility = View.GONE
+            return
+        }
+        downloadExport.export(PublicDownloadsExporter.apkSetItems(viewModel.pendingApkSource, apks))
     }
 
     private fun tryInstall(apks: List<File>) {

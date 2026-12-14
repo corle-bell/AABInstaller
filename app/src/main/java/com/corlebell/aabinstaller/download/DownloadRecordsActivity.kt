@@ -9,6 +9,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.corlebell.aabinstaller.R
 import com.corlebell.aabinstaller.databinding.ActivityDownloadRecordsBinding
+import com.corlebell.aabinstaller.export.DownloadExportController
+import com.corlebell.aabinstaller.export.ExportItem
 import java.io.File
 
 class DownloadRecordsActivity : AppCompatActivity() {
@@ -16,6 +18,7 @@ class DownloadRecordsActivity : AppCompatActivity() {
     private lateinit var binding: ActivityDownloadRecordsBinding
     private lateinit var downloadRepo: DownloadRepository
     private lateinit var adapter: DownloadListAdapter
+    private val downloadExport = DownloadExportController(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,7 +36,8 @@ class DownloadRecordsActivity : AppCompatActivity() {
                 }
                 setResult(RESULT_OK, Intent().putExtra(EXTRA_INSTALL_ID, record.id))
                 finish()
-            }
+            },
+            onExport = { record -> exportRecords(listOf(record)) }
         )
         binding.recycler.layoutManager = LinearLayoutManager(this)
         binding.recycler.adapter = adapter
@@ -41,15 +45,43 @@ class DownloadRecordsActivity : AppCompatActivity() {
             if (adapter.isAllSelected()) adapter.clearSelection() else adapter.selectAll()
         }
         binding.btnDeleteSelected.setOnClickListener { deleteSelected() }
+        binding.btnExportSelected.setOnClickListener { exportSelected() }
         refreshList()
     }
 
     private fun updateSelectionActions() {
         val count = adapter.selectedIds().size
         binding.btnDeleteSelected.isEnabled = count > 0
+        binding.btnExportSelected.isEnabled = count > 0
         binding.btnSelectAll.isEnabled = adapter.itemCount > 0
         binding.btnSelectAll.text = getString(
             if (adapter.isAllSelected()) R.string.url_select_none else R.string.url_select_all
+        )
+    }
+
+    private fun exportSelected() {
+        val ids = adapter.selectedIds()
+        if (ids.isEmpty()) {
+            Toast.makeText(this, R.string.export_empty_selection, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val records = downloadRepo.getAll().filter { it.id in ids }
+        exportRecords(records)
+    }
+
+    private fun exportRecords(records: List<DownloadRecord>) {
+        if (records.isEmpty()) {
+            Toast.makeText(this, R.string.export_empty_selection, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val (done, pending) = records.partition { it.status == DownloadStatus.COMPLETED }
+        if (done.isEmpty()) {
+            Toast.makeText(this, R.string.export_none_completed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        downloadExport.export(
+            done.map { ExportItem(File(it.localPath), it.fileName) },
+            skipped = pending.map { it.fileName }
         )
     }
 

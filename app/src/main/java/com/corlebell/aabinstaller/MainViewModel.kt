@@ -49,6 +49,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var pendingApks: List<File>? = null
         private set
 
+    /** 与 [pendingApks] 对应的源包显示名，用于导出时的文件名前缀 */
+    var pendingApkSource: String? = null
+        private set
+
     fun refreshSigningLabel() {
         _signingName.value = signingRepo.getSelected().name
     }
@@ -82,13 +86,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val selected = _selected.value ?: return
         if (isWorking()) return
 
+        val sourceName = selected.name
         ConversionLog.reset()
+        pendingApks = null
+        pendingApkSource = null
+        _state.value = ConvertState.COPYING
         viewModelScope.launch {
             try {
                 val apks = withContext(Dispatchers.IO) { doConvertFromUri(selected) }
                 pendingApks = apks
+                pendingApkSource = sourceName
                 _state.value = ConvertState.INSTALLING
                 appendLog("转换完成: ${apks.size} 个设备匹配 APK")
+                appendLog(getApplication<Application>().getString(R.string.export_apk_set_hint))
                 _installRequest.tryEmit(apks)
             } catch (t: Throwable) {
                 _state.value = ConvertState.ERROR
@@ -100,13 +110,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun startConvertFromFile(file: File) {
         if (!aabConversionSupported()) return
         if (isWorking()) return
+        val sourceName = file.name
         ConversionLog.reset()
+        pendingApks = null
+        pendingApkSource = null
+        _state.value = ConvertState.COPYING
         viewModelScope.launch {
             try {
                 val apks = withContext(Dispatchers.IO) { doConvertFromFile(file) }
                 pendingApks = apks
+                pendingApkSource = sourceName
                 _state.value = ConvertState.INSTALLING
                 appendLog("转换完成: ${apks.size} 个设备匹配 APK")
+                appendLog(getApplication<Application>().getString(R.string.export_apk_set_hint))
                 _installRequest.tryEmit(apks)
             } catch (t: Throwable) {
                 _state.value = ConvertState.ERROR
@@ -206,6 +222,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearConvertCache(): Long {
+        pendingApks = null
+        pendingApkSource = null
         val freed = CacheCleaner.clearConvertCache(getApplication())
         appendLog("已清理转换缓存，约释放 ${formatSize(freed)}")
         return freed
