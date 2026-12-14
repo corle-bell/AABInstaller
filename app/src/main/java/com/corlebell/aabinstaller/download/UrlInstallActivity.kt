@@ -14,6 +14,8 @@ import com.corlebell.aabinstaller.ConversionLog
 import com.corlebell.aabinstaller.MainViewModel
 import com.corlebell.aabinstaller.R
 import com.corlebell.aabinstaller.databinding.ActivityUrlInstallBinding
+import com.corlebell.aabinstaller.export.DownloadExportController
+import com.corlebell.aabinstaller.export.PublicDownloadsExporter
 import com.corlebell.aabinstaller.signing.SigningConfigLoader
 import com.corlebell.aabinstaller.signing.SigningRepository
 import com.corlebell.bundletool.UniversalApkBuilder
@@ -34,6 +36,9 @@ class UrlInstallActivity : AppCompatActivity() {
 
     private var apksAwaitingPermission: List<File>? = null
     private var busy = false
+    private var generatedApks: List<File>? = null
+    private var generatedSourceName: String? = null
+    private val downloadExport = DownloadExportController(this)
 
     private val recordsLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -79,6 +84,7 @@ class UrlInstallActivity : AppCompatActivity() {
         binding.btnScan.setOnClickListener { startScan() }
         binding.btnDownload.setOnClickListener { startDownload(installAfter = false) }
         binding.btnDownloadInstall.setOnClickListener { startDownload(installAfter = true) }
+        binding.btnExportApks.setOnClickListener { exportGeneratedApks() }
 
         lifecycleScope.launch {
             ConversionLog.content.collect { log ->
@@ -97,6 +103,12 @@ class UrlInstallActivity : AppCompatActivity() {
                 apksAwaitingPermission = null
                 installApks(apks)
             }
+        }
+        val apks = generatedApks
+        if (apks != null && apks.none { it.isFile }) {
+            generatedApks = null
+            generatedSourceName = null
+            binding.btnExportApks.visibility = View.GONE
         }
     }
 
@@ -292,6 +304,9 @@ class UrlInstallActivity : AppCompatActivity() {
         ConversionLog.append(
             "开始转换: $displayName (${MainViewModel.formatSize(aabFile.length())})"
         )
+        generatedApks = null
+        generatedSourceName = null
+        binding.btnExportApks.visibility = View.GONE
         busy = true
         setProgressVisible(true, -1, "正在转换 $displayName …")
         lifecycleScope.launch {
@@ -343,7 +358,11 @@ class UrlInstallActivity : AppCompatActivity() {
                 }
                 setProgressVisible(false)
                 busy = false
+                generatedApks = apks
+                generatedSourceName = displayName
+                binding.btnExportApks.visibility = View.VISIBLE
                 ConversionLog.append("转换完成: ${apks.size} 个设备匹配 APK")
+                ConversionLog.append(getString(R.string.export_apk_set_hint))
                 toast("已生成 ${apks.size} 个 APK，MD5 已输出到 Logcat")
                 tryInstall(apks)
             } catch (t: Throwable) {
@@ -405,6 +424,17 @@ class UrlInstallActivity : AppCompatActivity() {
         binding.btnDownload.isEnabled = !visible
         binding.btnDownloadInstall.isEnabled = !visible
         binding.btnScan.isEnabled = !visible
+        binding.btnExportApks.isEnabled = !visible
+    }
+
+    private fun exportGeneratedApks() {
+        val apks = generatedApks.orEmpty()
+        if (apks.isEmpty()) {
+            toast(getString(R.string.export_no_apks))
+            binding.btnExportApks.visibility = View.GONE
+            return
+        }
+        downloadExport.export(PublicDownloadsExporter.apkSetItems(generatedSourceName, apks))
     }
 
     private fun installPermissionMessage(): String =

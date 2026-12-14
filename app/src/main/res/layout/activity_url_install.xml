@@ -61,6 +61,16 @@
         android:layout_marginTop="4dp"
         android:text="@string/url_download_install" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnExportApks"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="4dp"
+        android:text="@string/export_apk_set"
+        android:visibility="gone" />
+
     <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/progress"
         android:layout_width="match_parent"

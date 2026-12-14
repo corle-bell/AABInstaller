@@ -62,4 +62,37 @@
     <string name="download_segments_8">8 段</string>
     <string name="download_large_buffer">单连接时增大读缓冲</string>
     <string name="download_settings_hint">服务器支持分段时，按所选段数同时下载。不支持、关闭分段，或文件小于 4MB 时走单连接：增大缓冲为 1MB，否则为 64KB。</string>
+
+    <string name="export_to_downloads">导出</string>
+    <string name="export_selected">导出选中</string>
+    <string name="export_apk_set">导出 APK 集</string>
+    <string name="export_apk_set_hint">可点「导出 APK 集」保存到「下载」目录（内部存储/Download）</string>
+    <string name="export_result_title">导出结果</string>
+    <string name="export_progress">正在导出（%1$d/%2$d）\n%3$s</string>
+    <string name="export_success_location">已导出 %1$d 个文件到「下载」目录（内部存储/Download）：</string>
+    <string name="export_renamed">%1$s（已有同名文件，已自动重命名）</string>
+    <string name="export_missing_header">以下文件不存在，未导出：</string>
+    <string name="export_failed_header">以下文件导出失败：</string>
+    <string name="export_skipped_header">以下记录尚未完成，已跳过：</string>
+    <string name="export_none_completed">只能导出已下载完成的 APK 或 AAB</string>
+    <string name="export_no_apks">没有可导出的 APK，请先完成转换</string>
+    <string name="export_nothing">没有可导出的文件</string>
+    <string name="export_empty_selection">请先选择要导出的文件</string>
+    <string name="export_permission_title">需要存储权限</string>
+    <string name="export_permission_message">在 Android 9 及更早版本上，导出到「下载」目录需要存储权限。</string>
+    <string name="export_permission_denied">未授予存储权限，无法导出到下载目录</string>
+    <string name="export_permission_settings_message">存储权限已被拒绝。请在系统设置中允许存储权限后再导出。</string>
+    <string name="export_cancelled">导出已取消。已写入的文件如下；未完成的文件已删除。</string>
+    <string name="export_cancelled_none">导出已取消，没有文件被写入。</string>
+    <string name="export_empty_file">文件为空</string>
+    <string name="export_not_app_file">只能导出应用内的文件</string>
+    <string name="export_too_many_names">下载目录中同名文件过多</string>
+    <string name="export_storage_unavailable">存储不可用，无法导出</string>
+    <string name="export_cannot_create_dir">无法创建下载目录</string>
+    <string name="export_no_permission">没有写入下载目录的权限</string>
+    <string name="export_no_space">存储空间不足</string>
+    <string name="export_write_incomplete">写入不完整，已取消</string>
+    <string name="export_failed_generic">导出失败</string>
+    <string name="export_failed_detail">导出失败：%1$s</string>
+    <string name="export_system_rejected">系统拒绝写入下载目录</string>
 </resources>

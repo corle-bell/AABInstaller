@@ -27,7 +27,19 @@
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
             android:text="@string/url_select_all" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnExportSelected"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:enabled="false"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:text="@string/export_selected" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDeleteSelected"
@@ -35,6 +47,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:enabled="false"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
             android:text="@string/url_delete_selected" />
     </LinearLayout>
 
