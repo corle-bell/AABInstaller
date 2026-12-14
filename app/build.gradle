@@ -5,6 +5,55 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+// Release 必须签名后才打包。取值顺序：环境变量、Gradle 属性、gradle-local.properties。
+// 缺任一配置就失败，避免产出未签名 APK。密钥和密码不要提交到仓库。
+def localSigningProperties = new Properties()
+def localSigningFile = rootProject.file("gradle-local.properties")
+if (localSigningFile.isFile()) {
+    localSigningFile.withReader("UTF-8") { reader ->
+        localSigningProperties.load(reader)
+    }
+}
+
+def signingValue = { String name ->
+    def fromEnv = System.getenv(name)
+    if (fromEnv?.trim()) {
+        return fromEnv.trim()
+    }
+    def fromProperty = findProperty(name)
+    if (fromProperty?.toString()?.trim()) {
+        return fromProperty.toString().trim()
+    }
+    def fromLocal = localSigningProperties.getProperty(name)
+    if (fromLocal?.trim()) {
+        return fromLocal.trim()
+    }
+    return null
+}
+
+def releaseStoreFile = signingValue("RELEASE_STORE_FILE")
+def releaseStorePassword = signingValue("RELEASE_STORE_PASSWORD")
+def releaseKeyAlias = signingValue("RELEASE_KEY_ALIAS")
+def releaseKeyPassword = signingValue("RELEASE_KEY_PASSWORD")
+
+def missingReleaseSigning = []
+if (!releaseStoreFile) missingReleaseSigning << "RELEASE_STORE_FILE"
+if (!releaseStorePassword) missingReleaseSigning << "RELEASE_STORE_PASSWORD"
+if (!releaseKeyAlias) missingReleaseSigning << "RELEASE_KEY_ALIAS"
+if (!releaseKeyPassword) missingReleaseSigning << "RELEASE_KEY_PASSWORD"
+
+def releaseKeystore = null
+if (releaseStoreFile) {
+    def storePath = releaseStoreFile
+    if (storePath == "~" || storePath.startsWith("~/")) {
+        storePath = new File(System.getProperty("user.home"), storePath.substring(1)).path
+    }
+    def candidate = new File(storePath)
+    releaseKeystore = candidate.isAbsolute() ? candidate : rootProject.file(storePath)
+}
+
+def releaseSigningReady = missingReleaseSigning.isEmpty() && releaseKeystore?.isFile()
+
 android {
     namespace 'com.corlebell.aabinstaller'
     compileSdk 34
@@ -17,9 +66,25 @@ android {
         versionName "1.2.0"
     }
 
+    signingConfigs {
+        release {
+            if (releaseSigningReady) {
+                storeFile releaseKeystore
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+                v1SigningEnabled true
+                v2SigningEnabled true
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
+            if (releaseSigningReady) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
@@ -102,4 +167,39 @@ dependencies {
 
     // 扫码填链接
     implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+}
+
+def isReleasePackagingTask = { String name ->
+    name in [
+            "assembleRelease",
+            "bundleRelease",
+            "packageRelease",
+            "packageReleaseBundle",
+            "installRelease",
+            "signRelease",
+            "signReleaseBundle",
+    ]
+}
+
+gradle.taskGraph.whenReady { graph ->
+    def releaseRequested = graph.allTasks.any { task ->
+        task.project == project && isReleasePackagingTask(task.name)
+    }
+    if (!releaseRequested) {
+        return
+    }
+    if (!missingReleaseSigning.isEmpty()) {
+        throw new org.gradle.api.GradleException(
+                "Release 构建需要签名，但缺少：${missingReleaseSigning.join('、')}。\n" +
+                        "请通过环境变量或 Gradle 属性提供 RELEASE_STORE_FILE、RELEASE_STORE_PASSWORD、RELEASE_KEY_ALIAS、RELEASE_KEY_PASSWORD。\n" +
+                        "本地可写在已忽略的 gradle-local.properties。GitHub Actions 从仓库 Secrets 读取 RELEASE_KEYSTORE_BASE64、RELEASE_STORE_PASSWORD、RELEASE_KEY_ALIAS、RELEASE_KEY_PASSWORD。\n" +
+                        "未提供完整签名信息时不会生成未签名的 release APK。"
+        )
+    }
+    if (releaseKeystore == null || !releaseKeystore.isFile()) {
+        throw new org.gradle.api.GradleException(
+                "Release 构建需要签名，但 RELEASE_STORE_FILE 指向的密钥库不存在：${releaseKeystore}\n" +
+                        "路径相对仓库根目录，或使用绝对路径。不会生成未签名的 release APK。"
+        )
+    }
 }
